@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nyra — your placement prep search engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  :root{
+    --bg:#08080D; --surface:rgba(255,255,255,0.045); --surface-hover:rgba(255,255,255,0.075);
+    --border:rgba(255,255,255,0.09); --border-strong:rgba(255,255,255,0.16);
+    --ink:#F5F4FA; --muted:#9C9AB0; --muted-2:#6C6A80;
+    --violet:#8B7CFF; --violet-glow:#6E5CFF; --pink:#FF6FA5; --cyan:#5CE1E6; --amber:#FFB454; --mint:#3DDC97;
+  }
+  [data-theme="light"]{
+    --bg:#F6F5FA; --surface:#FFFFFF; --surface-hover:#F1EFFA;
+    --border:#E4E1EF; --border-strong:#D2CDE8;
+    --ink:#171522; --muted:#6B6879; --muted-2:#9A97A8;
+  }
+  *{box-sizing:border-box;}
+  body{ margin:0; background:var(--bg); color:var(--ink); font-family:'Inter',sans-serif; min-height:100vh; -webkit-font-smoothing:antialiased; transition:background .25s ease, color .25s ease; }
+  ::selection{ background:var(--violet); color:#08080D; }
+  .aurora{ position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; opacity:0.9; }
+  [data-theme="light"] .aurora{ opacity:0.35; }
+  .aurora::before,.aurora::after{ content:""; position:absolute; border-radius:50%; filter:blur(90px); opacity:0.3; }
+  .aurora::before{ width:600px; height:600px; top:-220px; left:-100px; background:radial-gradient(circle,var(--violet-glow),transparent 70%); animation:f1 24s ease-in-out infinite; }
+  .aurora::after{ width:500px; height:500px; top:80px; right:-160px; background:radial-gradient(circle,var(--pink),transparent 70%); animation:f2 28s ease-in-out infinite; }
+  @keyframes f1{0%,100%{transform:translate(0,0);}50%{transform:translate(50px,40px);}}
+  @keyframes f2{0%,100%{transform:translate(0,0);}50%{transform:translate(-40px,50px);}}
+  .content{ position:relative; z-index:2; max-width:1240px; margin:0 auto; padding:0 32px 100px; }
+
+  nav{ display:flex; align-items:center; justify-content:space-between; padding:22px 0; flex-wrap:wrap; gap:14px; }
+  .brand{ display:flex; align-items:center; gap:10px; font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:19px; }
+  .brand-mark{ width:30px; height:30px; border-radius:9px; background:linear-gradient(135deg,var(--violet),var(--pink)); display:flex; align-items:center; justify-content:center; box-shadow:0 0 22px rgba(139,124,255,0.45); flex-shrink:0; }
+  .nav-actions{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .icon-btn{ background:var(--surface); border:1px solid var(--border); color:var(--muted); width:38px; height:38px; border-radius:10px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all .15s ease; }
+  .icon-btn:hover{ border-color:var(--violet); color:var(--violet); }
+  .nav-btn{ background:var(--surface); border:1px solid var(--border); color:var(--muted); padding:9px 15px; border-radius:10px; cursor:pointer; font-size:13px; font-weight:600; font-family:'Inter',sans-serif; transition:all .15s ease; display:flex; align-items:center; gap:6px; }
+  .nav-btn:hover{ border-color:var(--violet); color:var(--violet); background:rgba(139,124,255,0.08); }
+  .nav-btn.primary{ background:linear-gradient(135deg,var(--violet),var(--violet-glow)); color:#08080D; border:none; }
+  .nav-btn.primary:hover{ color:#08080D; transform:translateY(-1px); }
+
+  header{ padding:20px 0 34px; }
+  h1{ font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:clamp(30px,4.2vw,44px); line-height:1.08; letter-spacing:-0.02em; margin:0 0 10px; }
+  h1 .grad{ background:linear-gradient(100deg,var(--violet) 10%,var(--pink) 55%,var(--amber) 95%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub{ color:var(--muted); font-size:15.5px; line-height:1.6; max-width:60ch; margin:0 0 26px; }
+
+  .search-wrap{ position:relative; max-width:700px; }
+  .search-row{ display:flex; align-items:center; background:var(--surface); border:1.5px solid var(--border-strong); border-radius:14px; padding:5px 5px 5px 18px; backdrop-filter:blur(16px); }
+  .search-row:focus-within{ border-color:var(--violet); box-shadow:0 0 0 4px rgba(139,124,255,0.13); }
+  #q{ flex:1; background:transparent; border:none; outline:none; color:var(--ink); font-size:15px; padding:12px 10px; font-family:'Inter',sans-serif;}
+  #q::placeholder{ color:var(--muted-2); }
+  .go-btn{ background:linear-gradient(135deg,var(--violet),var(--violet-glow)); color:#08080D; border:none; font-weight:700; font-size:13.5px; padding:11px 20px; border-radius:10px; cursor:pointer; }
+  .suggestions{ position:absolute; top:calc(100% + 8px); left:0; right:0; background:var(--surface); border:1px solid var(--border-strong); border-radius:12px; overflow:hidden; z-index:20; display:none; backdrop-filter:blur(20px); box-shadow:0 16px 40px rgba(0,0,0,0.3);}
+  .suggestions.show{ display:block; }
+  .suggestions div{ padding:10px 18px; font-size:13.5px; color:var(--muted); cursor:pointer; }
+  .suggestions div b{ color:var(--ink); }
+  .suggestions div:hover{ background:rgba(139,124,255,0.1); color:var(--violet); }
+
+  .tag-row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; }
+  .tag-chip{ font-family:'JetBrains Mono',monospace; font-size:11.5px; padding:6px 12px; border-radius:20px; background:var(--surface); border:1px solid var(--border); color:var(--muted); cursor:pointer; transition:all .15s ease; }
+  .tag-chip:hover{ border-color:var(--violet); color:var(--violet); }
+  .tag-chip.active{ background:var(--violet); color:#08080D; border-color:var(--violet); font-weight:600; }
+
+  .kbd-hint{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted-2); margin-top:10px; }
+  .kbd-hint kbd{ background:var(--surface); border:1px solid var(--border); padding:1px 6px; border-radius:4px; color:var(--muted); }
+
+  main{ margin-top:10px; }
+  .section-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px; }
+  .count-line{ font-size:14px; color:var(--muted); }
+  .count-line b{ color:var(--ink); font-weight:600; }
+
+  .notes-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
+  .note-card{ background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:20px 22px; backdrop-filter:blur(14px); transition:all .2s ease; cursor:pointer; animation:rise .4s ease both; }
+  .note-card:hover{ border-color:var(--border-strong); background:var(--surface-hover); transform:translateY(-2px); }
+  @keyframes rise{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+  .note-card .top-row{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px; }
+  .note-card .title{ font-family:'Space Grotesk',sans-serif; font-size:16.5px; font-weight:600; margin:0; flex:1; }
+  .star-btn{ background:none; border:none; cursor:pointer; font-size:17px; color:var(--muted-2); flex-shrink:0; }
+  .star-btn.starred{ color:var(--amber); }
+  .note-card .preview{ font-size:13px; color:var(--muted); line-height:1.55; margin:0 0 12px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .note-meta{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--muted-2); }
+  .mini-tag{ background:rgba(139,124,255,0.12); color:var(--violet); padding:2px 8px; border-radius:10px; }
+  .weak-badge{ background:rgba(255,111,165,0.14); color:var(--pink); padding:2px 8px; border-radius:10px; }
+
+  .card{ background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:24px 26px; margin-bottom:14px; backdrop-filter:blur(16px); animation:rise .4s ease both; }
+  .card .title{ font-family:'Space Grotesk',sans-serif; font-size:18px; font-weight:600; margin:0 0 6px; }
+  .card .snippet{ font-size:14px; line-height:1.65; color:var(--muted); margin:0 0 12px; }
+  mark{ background:rgba(255,180,84,0.18); color:var(--amber); padding:1px 4px; border-radius:4px; font-weight:600; }
+  .ledger-toggle{ font-size:12px; font-weight:600; color:var(--muted); background:var(--bg); border:1px solid var(--border); cursor:pointer; padding:6px 13px; border-radius:20px; display:inline-flex; align-items:center; gap:8px; margin-right:8px;}
+  .ledger-toggle .score-chip{ background:linear-gradient(135deg,var(--violet),var(--pink)); color:#08080D; padding:2px 8px; border-radius:10px; font-weight:700; font-size:11px;}
+  .ledger{ display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--border); }
+  .ledger.show{ display:block; }
+  .ledger-row{ display:grid; grid-template-columns:1fr 90px 1fr; gap:10px; align-items:center; padding:6px 0; font-size:12px; color:var(--muted); }
+  .ledger-row .term{ font-family:'JetBrains Mono',monospace; font-weight:600; color:var(--ink); background:rgba(139,124,255,0.14); padding:3px 9px; border-radius:6px; width:fit-content; }
+  .bar-track{ height:5px; background:rgba(139,124,255,0.1); border-radius:4px; overflow:hidden; }
+  .bar-fill{ height:100%; background:linear-gradient(90deg,var(--violet),var(--pink)); }
+
+  .modal-overlay{ display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); backdrop-filter:blur(4px); z-index:100; align-items:center; justify-content:center; padding:20px; }
+  .modal-overlay.show{ display:flex; }
+  .modal{ background:var(--bg); border:1px solid var(--border-strong); border-radius:18px; padding:28px 30px; max-width:640px; width:100%; max-height:85vh; overflow-y:auto; }
+  .modal h2{ font-family:'Space Grotesk',sans-serif; font-size:20px; margin:0 0 18px; }
+  .modal label{ font-size:12.5px; font-weight:600; color:var(--muted); display:block; margin:14px 0 6px; }
+  .modal input[type=text], .modal textarea{ width:100%; background:var(--surface); border:1.5px solid var(--border-strong); color:var(--ink); padding:11px 13px; border-radius:10px; font-family:'Inter',sans-serif; font-size:14px; outline:none; }
+  .modal textarea{ min-height:160px; resize:vertical; font-family:'JetBrains Mono',monospace; font-size:13px; line-height:1.6; }
+  .modal input:focus, .modal textarea:focus{ border-color:var(--violet); }
+  .modal-actions{ display:flex; gap:10px; margin-top:20px; justify-content:flex-end; }
+  .btn{ padding:10px 18px; border-radius:10px; font-weight:600; font-size:13.5px; cursor:pointer; border:none; font-family:'Inter',sans-serif; }
+  .btn.primary{ background:linear-gradient(135deg,var(--violet),var(--violet-glow)); color:#08080D; }
+  .btn.ghost{ background:var(--surface); border:1px solid var(--border); color:var(--muted); }
+  .btn.danger{ background:rgba(255,111,165,0.14); color:var(--pink); border:1px solid rgba(255,111,165,0.3); }
+  .modal-note{ font-size:12px; color:var(--muted-2); margin-top:8px; line-height:1.5; }
+
+  .detail-body{ font-size:14.5px; line-height:1.75; color:var(--ink); margin-top:6px; }
+  .detail-body code{ background:var(--surface); padding:1px 6px; border-radius:4px; font-family:'JetBrains Mono',monospace; font-size:13px; }
+  .detail-meta{ display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted-2); margin:10px 0 6px; font-family:'JetBrains Mono',monospace; }
+  .related-box{ margin-top:20px; padding-top:16px; border-top:1px solid var(--border); }
+  .related-box h4{ font-size:12.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted-2); margin:0 0 10px; }
+  .related-item{ display:flex; justify-content:space-between; padding:8px 0; font-size:13.5px; border-bottom:1px solid var(--border); cursor:pointer; }
+  .related-item:hover{ color:var(--violet); }
+  .related-item .sim{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted-2); }
+
+  .stats-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:20px; }
+  .stat-box{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px 20px; }
+  .stat-box .num{ font-family:'Space Grotesk',sans-serif; font-size:28px; font-weight:700; color:var(--violet); }
+  .stat-box .label{ font-size:12px; color:var(--muted); margin-top:4px; }
+  .bar-list{ margin-top:8px; }
+  .bar-list-row{ display:grid; grid-template-columns:120px 1fr 40px; align-items:center; gap:10px; padding:6px 0; font-size:12.5px; }
+  .bar-list-row .lbl{ color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar-list-track{ height:8px; background:var(--surface); border-radius:4px; overflow:hidden; border:1px solid var(--border);}
+  .bar-list-fill{ height:100%; background:linear-gradient(90deg,var(--violet),var(--pink)); }
+
+  .quiz-box{ text-align:center; padding:50px 20px; }
+  .quiz-title{ font-family:'Space Grotesk',sans-serif; font-size:26px; font-weight:700; margin:20px 0; }
+  .quiz-tags{ display:flex; gap:8px; justify-content:center; margin-bottom:20px; }
+  .quiz-answer{ text-align:left; max-width:600px; margin:20px auto 0; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:20px 24px; display:none; }
+  .quiz-answer.show{ display:block; }
+
+  .empty{ text-align:center; padding:80px 20px; color:var(--muted); background:var(--surface); border:1px dashed var(--border-strong); border-radius:16px; }
+
+  @media print{
+    nav,.search-wrap,.tag-row,.kbd-hint,.section-head button,.icon-btn,.nav-btn{ display:none !important; }
+    body{ background:#fff; color:#000; }
+    .note-card{ break-inside:avoid; border:1px solid #ccc; }
+  }
+  @media (max-width:640px){ .content{ padding:0 18px 80px; } .notes-grid{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+
+<div class="aurora"></div>
+
+<div class="content">
+  <nav>
+    <div class="brand">
+      <span class="brand-mark"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#08080D" stroke-width="2.6"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+      Nyra
+    </div>
+    <div class="nav-actions">
+      <button class="nav-btn" onclick="showView('notes')">📚 Notes</button>
+      <button class="nav-btn" onclick="openAnalytics()">📊 Analytics</button>
+      <button class="nav-btn" onclick="openHistory()">🕒 History</button>
+      <button class="nav-btn" onclick="openQuiz()">🎯 Quiz me</button>
+      <button class="icon-btn" onclick="window.print()" title="Export / Print">⬇</button>
+      <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle theme">🌙</button>
+      <button class="nav-btn" onclick="openBulk()">＋ Bulk import</button>
+      <button class="nav-btn primary" onclick="openNoteModal()">＋ New note</button>
+    </div>
+  </nav>
+
+  <header>
+    <h1>Search your own <span class="grad">placement prep notes.</span></h1>
+    <p class="sub">Every note lives in your own index — hand-built TF-IDF ranking, a Trie for autocomplete, and cosine-similarity related notes. This is the tool, not the demo.</p>
+
+    <div class="search-wrap">
+      <div class="search-row">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#6C6A80" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="q" type="text" placeholder="Search your notes — try a topic name" autocomplete="off" />
+        <button class="go-btn" onclick="runSearch()">Search</button>
+      </div>
+      <div class="suggestions" id="suggestions"></div>
+    </div>
+
+    <div class="tag-row" id="tagRow"></div>
+    <div class="kbd-hint">Press <kbd>/</kbd> to search · <kbd>n</kbd> for a new note · <kbd>Esc</kbd> to close panels</div>
+  </header>
+
+  <main>
+    <div class="section-head">
+      <div class="count-line" id="countLine">Loading your notes...</div>
+    </div>
+    <div id="resultsArea"></div>
+  </main>
+</div>
+
+<!-- Add/Edit Note Modal -->
+<div class="modal-overlay" id="noteModalOverlay">
+  <div class="modal">
+    <h2 id="noteModalTitle">New note</h2>
+    <label>Title</label>
+    <input type="text" id="noteTitle" placeholder="e.g. Hashing & Collision Handling" />
+    <label>Tags (comma separated)</label>
+    <input type="text" id="noteTags" placeholder="dsa, hashing" />
+    <label>Content (markdown supported — use \`code\`, **bold**, - lists)</label>
+    <textarea id="noteText" placeholder="Write or paste your notes here..."></textarea>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeNoteModal()">Cancel</button>
+      <button class="btn primary" onclick="saveNote()">Save note</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Import Modal -->
+<div class="modal-overlay" id="bulkModalOverlay">
+  <div class="modal">
+    <h2>Bulk import notes</h2>
+    <p class="modal-note">Paste multiple notes separated by a line of <code>---</code>. Optional first two lines per block: <code>Title: ...</code> and <code>Tags: a, b</code>.</p>
+    <textarea id="bulkText" style="min-height:220px;" placeholder="Title: Hashing
+Tags: dsa
+A hash map stores key-value pairs...
+---
+Title: Normalization
+Tags: dbms
+1NF removes repeating groups..."></textarea>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeBulk()">Cancel</button>
+      <button class="btn primary" onclick="submitBulk()">Import all</button>
+    </div>
+  </div>
+</div>
+
+<!-- Note Detail Modal -->
+<div class="modal-overlay" id="detailModalOverlay">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+      <h2 id="detailTitle" style="margin-bottom:4px;"></h2>
+      <button class="star-btn" id="detailStarBtn" onclick="toggleStarDetail()">★</button>
+    </div>
+    <div class="detail-meta" id="detailMeta"></div>
+    <div class="detail-body" id="detailBody"></div>
+    <div class="related-box" id="relatedBox" style="display:none;">
+      <h4>Related notes</h4>
+      <div id="relatedList"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn danger" onclick="deleteNoteDetail()">Delete</button>
+      <button class="btn ghost" onclick="editNoteDetail()">Edit</button>
+      <button class="btn ghost" onclick="closeDetail()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Analytics Modal -->
+<div class="modal-overlay" id="analyticsModalOverlay">
+  <div class="modal" style="max-width:720px;">
+    <h2>Your prep analytics</h2>
+    <div class="stats-grid" id="statsGrid"></div>
+    <div>
+      <h4 style="font-size:12.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted-2);">⚠️ Weak topics (searched 3+ times)</h4>
+      <div class="bar-list" id="weakList"></div>
+    </div>
+    <div style="margin-top:18px;">
+      <h4 style="font-size:12.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted-2);">Tag breakdown</h4>
+      <div class="bar-list" id="tagList"></div>
+    </div>
+    <div class="modal-actions"><button class="btn ghost" onclick="closeAnalytics()">Close</button></div>
+  </div>
+</div>
+
+<!-- History Modal -->
+<div class="modal-overlay" id="historyModalOverlay">
+  <div class="modal">
+    <h2>Search history</h2>
+    <div id="historyList"></div>
+    <div class="modal-actions"><button class="btn ghost" onclick="closeHistory()">Close</button></div>
+  </div>
+</div>
+
+<!-- Quiz Modal -->
+<div class="modal-overlay" id="quizModalOverlay">
+  <div class="modal">
+    <div class="quiz-box">
+      <div style="font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--muted-2);">QUIZ MODE — active recall</div>
+      <div class="quiz-title" id="quizTitle">Loading...</div>
+      <div class="quiz-tags" id="quizTags"></div>
+      <button class="btn primary" onclick="revealQuiz()" id="quizRevealBtn">Reveal answer</button>
+      <div class="quiz-answer" id="quizAnswer"></div>
+      <div class="modal-actions" style="justify-content:center; margin-top:24px;">
+        <button class="btn ghost" onclick="nextQuiz()">Next question →</button>
+        <button class="btn ghost" onclick="closeQuiz()">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Auto-detects environment: talks to localhost:4000 when run locally,
+// or to whatever host is serving this page when deployed (Render, etc).
+const API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+  ? 'http://localhost:4000'
+  : '';
+let currentTag = null;
+let activeSuggestion = -1;
+let debounceTimer;
+let editingNoteId = null;
+let currentDetailId = null;
+let currentQuizId = null;
+
+// ---------- THEME ----------
+function toggleTheme(){
+  const html = document.documentElement;
+  const isLight = html.getAttribute('data-theme') === 'light';
+  html.setAttribute('data-theme', isLight ? 'dark' : 'light');
+  document.getElementById('themeBtn').innerText = isLight ? '🌙' : '☀️';
+  localStorage.setItem('nyra-theme', isLight ? 'dark' : 'light');
+}
+(function initTheme(){
+  const saved = localStorage.getItem('nyra-theme');
+  if(saved === 'light'){ document.documentElement.setAttribute('data-theme','light'); document.getElementById('themeBtn').innerText = '☀️'; }
+})();
+
+// ---------- KEYBOARD SHORTCUTS ----------
+document.addEventListener('keydown', (e) => {
+  if(e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA'){
+    e.preventDefault(); document.getElementById('q').focus();
+  }
+  if(e.key === 'n' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA'){
+    e.preventDefault(); openNoteModal();
+  }
+  if(e.key === 'Escape'){ closeAllModals(); }
+});
+function closeAllModals(){
+  document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('show'));
+}
+
+// ---------- ESCAPE HTML ----------
+function escapeHtml(s){ return (s||'').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function highlight(text, terms){
+  let out = escapeHtml(text);
+  terms.forEach(t => { const re = new RegExp('('+t.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&')+')','ig'); out = out.replace(re, '<mark>$1</mark>'); });
+  return out;
+}
+function timeAgo(ts){
+  const s = Math.floor((Date.now()-ts)/1000);
+  if(s<60) return 'just now';
+  if(s<3600) return Math.floor(s/60)+'m ago';
+  if(s<86400) return Math.floor(s/3600)+'h ago';
+  return Math.floor(s/86400)+'d ago';
+}
+
+// ---------- TAGS ----------
+async function loadTags(){
+  const res = await fetch(`${API}/api/notes`);
+  const data = await res.json();
+  const tagRow = document.getElementById('tagRow');
+  tagRow.innerHTML = `<span class="tag-chip ${!currentTag?'active':''}" onclick="filterTag(null)">All</span>` +
+    data.allTags.map(t => `<span class="tag-chip ${currentTag===t?'active':''}" onclick="filterTag('${t}')">${escapeHtml(t)}</span>`).join('');
+}
+function filterTag(tag){ currentTag = tag; loadTags(); loadNotesView(); }
+
+// ---------- NOTES BROWSE VIEW ----------
+async function loadNotesView(){
+  const url = currentTag ? `${API}/api/notes?tag=${encodeURIComponent(currentTag)}` : `${API}/api/notes`;
+  const res = await fetch(url);
+  const data = await res.json();
+  const notes = data.notes;
+  document.getElementById('countLine').innerHTML = `<b>${notes.length}</b> note${notes.length!==1?'s':''} ${currentTag? 'tagged "'+escapeHtml(currentTag)+'"' : 'in your index'}`;
+
+  if(notes.length === 0){
+    document.getElementById('resultsArea').innerHTML = `<div class="empty">No notes yet. Click "＋ New note" to add your first one.</div>`;
+    return;
+  }
+
+  document.getElementById('resultsArea').innerHTML = `<div class="notes-grid">${notes.map(n => `
+    <div class="note-card" onclick="openDetail(${n.id})">
+      <div class="top-row">
+        <p class="title">${escapeHtml(n.title)}</p>
+        <button class="star-btn ${n.starred?'starred':''}" onclick="event.stopPropagation(); toggleStar(${n.id})">★</button>
+      </div>
+      <p class="preview">${escapeHtml(n.text.slice(0,160))}</p>
+      <div class="note-meta">
+        ${n.tags.map(t=>`<span class="mini-tag">${escapeHtml(t)}</span>`).join('')}
+        ${n.searchCount>=3?`<span class="weak-badge">revise this</span>`:''}
+        <span>${n.wordCount} words · ${Math.max(1,Math.ceil(n.wordCount/200))} min read</span>
+      </div>
+    </div>
+  `).join('')}</div>`;
+}
+
+async function toggleStar(id){
+  await fetch(`${API}/api/notes/${id}/star`, { method:'POST' });
+  loadNotesView();
+}
+
+// ---------- SEARCH ----------
+const qInput = document.getElementById('q');
+const suggestionsBox = document.getElementById('suggestions');
+
+qInput.addEventListener('input', () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => fetchSuggestions(qInput.value.trim()), 120);
+});
+qInput.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter'){ suggestionsBox.classList.remove('show'); runSearch(); }
+});
+document.addEventListener('click', (e) => { if(!e.target.closest('.search-wrap')) suggestionsBox.classList.remove('show'); });
+
+async function fetchSuggestions(prefix){
+  if(!prefix){ suggestionsBox.classList.remove('show'); return; }
+  try{
+    const res = await fetch(`${API}/api/autocomplete?q=${encodeURIComponent(prefix)}`);
+    const data = await res.json();
+    if(data.suggestions.length===0){ suggestionsBox.classList.remove('show'); return; }
+    suggestionsBox.innerHTML = data.suggestions.map(s=>`<div><b>${s.slice(0,prefix.length)}</b>${s.slice(prefix.length)}</div>`).join('');
+    suggestionsBox.classList.add('show');
+    [...suggestionsBox.children].forEach((el,i)=>el.addEventListener('click',()=>{ qInput.value=data.suggestions[i]; suggestionsBox.classList.remove('show'); runSearch(); }));
+  }catch(e){}
+}
+
+async function runSearch(){
+  const query = qInput.value.trim();
+  suggestionsBox.classList.remove('show');
+  if(!query){ loadNotesView(); return; }
+  document.getElementById('countLine').innerHTML = 'Searching...';
+  try{
+    const res = await fetch(`${API}/api/search?q=${encodeURIComponent(query)}`);
+    const data = await res.json();
+    renderSearchResults(data);
+  }catch(e){
+    document.getElementById('countLine').innerHTML = 'Backend not reachable. Make sure <code>node server.js</code> is running.';
+  }
+}
+
+function renderSearchResults(data){
+  const terms = data.query.toLowerCase().split(/\s+/);
+  if(data.results.length===0){
+    document.getElementById('countLine').innerHTML = `No matches for "<b>${escapeHtml(data.query)}</b>"`;
+    document.getElementById('resultsArea').innerHTML = `<div class="empty">Nothing matched. Try a broader term, or add a note on this topic.</div>`;
+    return;
+  }
+  document.getElementById('countLine').innerHTML = `<b>${data.results.length}</b> result${data.results.length>1?'s':''} for "<b>${escapeHtml(data.query)}</b>"`;
+  document.getElementById('resultsArea').innerHTML = data.results.map((r,i)=>{
+    const maxContrib = Math.max(...r.matchedTerms.map(m=>m.contribution),0.0001);
+    return `
+    <div class="card">
+      <p class="title" style="cursor:pointer;" onclick="openDetail(${r.docId})">${escapeHtml(r.title)}</p>
+      <p class="snippet">${highlight(r.snippet, terms)}</p>
+      <button class="ledger-toggle" onclick="this.nextElementSibling.classList.toggle('show')">Score breakdown <span class="score-chip">${r.score}</span></button>
+      ${r.tags.map(t=>`<span class="mini-tag" style="margin-right:6px;">${escapeHtml(t)}</span>`).join('')}
+      <div class="ledger">
+        ${r.matchedTerms.map(m=>`
+          <div class="ledger-row">
+            <div><span class="term">${escapeHtml(m.word)}</span></div>
+            <div>${m.tf} × ${m.idf}</div>
+            <div><div class="bar-track"><div class="bar-fill" style="width:${(m.contribution/maxContrib*100).toFixed(0)}%"></div></div></div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showView(v){ qInput.value=''; currentTag=null; loadTags(); loadNotesView(); }
+
+// ---------- NOTE MODAL (Add/Edit) ----------
+function openNoteModal(){
+  editingNoteId = null;
+  document.getElementById('noteModalTitle').innerText = 'New note';
+  document.getElementById('noteTitle').value = '';
+  document.getElementById('noteTags').value = '';
+  document.getElementById('noteText').value = '';
+  document.getElementById('noteModalOverlay').classList.add('show');
+  setTimeout(()=>document.getElementById('noteTitle').focus(), 50);
+}
+function closeNoteModal(){ document.getElementById('noteModalOverlay').classList.remove('show'); }
+
+async function saveNote(){
+  const title = document.getElementById('noteTitle').value.trim();
+  const text = document.getElementById('noteText').value.trim();
+  const tags = document.getElementById('noteTags').value.split(',').map(t=>t.trim()).filter(Boolean);
+  if(!title || !text){ alert('Title and content are required.'); return; }
+
+  if(editingNoteId){
+    await fetch(`${API}/api/notes/${editingNoteId}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title,text,tags}) });
+  } else {
+    await fetch(`${API}/api/notes`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title,text,tags}) });
+  }
+  closeNoteModal();
+  loadTags(); loadNotesView();
+}
+
+// ---------- BULK IMPORT ----------
+function openBulk(){ document.getElementById('bulkModalOverlay').classList.add('show'); }
+function closeBulk(){ document.getElementById('bulkModalOverlay').classList.remove('show'); }
+async function submitBulk(){
+  const raw = document.getElementById('bulkText').value.trim();
+  if(!raw) return;
+  const res = await fetch(`${API}/api/notes/bulk`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({raw}) });
+  const data = await res.json();
+  closeBulk();
+  document.getElementById('bulkText').value='';
+  loadTags(); loadNotesView();
+  alert(`Imported ${data.created} notes.`);
+}
+
+// ---------- DETAIL / RELATED ----------
+async function openDetail(id){
+  currentDetailId = id;
+  const res = await fetch(`${API}/api/notes/${id}`);
+  const note = await res.json();
+  document.getElementById('detailTitle').innerText = note.title;
+  document.getElementById('detailStarBtn').className = 'star-btn' + (note.starred?' starred':'');
+  document.getElementById('detailMeta').innerHTML = `<span>${note.tags.map(t=>`<span class="mini-tag">${escapeHtml(t)}</span>`).join(' ')}</span> <span>Updated ${timeAgo(note.updatedAt)}</span> <span>Searched ${note.searchCount}×</span>`;
+  document.getElementById('detailBody').innerHTML = window.marked ? marked.parse(note.text) : escapeHtml(note.text).replace(/\n/g,'<br>');
+
+  const relRes = await fetch(`${API}/api/notes/${id}/related`);
+  const relData = await relRes.json();
+  const relBox = document.getElementById('relatedBox');
+  if(relData.related.length > 0){
+    relBox.style.display = 'block';
+    document.getElementById('relatedList').innerHTML = relData.related.map(r=>`
+      <div class="related-item" onclick="openDetail(${r.id})">
+        <span>${escapeHtml(r.title)}</span>
+        <span class="sim">${(r.similarity*100).toFixed(0)}% similar</span>
+      </div>`).join('');
+  } else { relBox.style.display = 'none'; }
+
+  document.getElementById('detailModalOverlay').classList.add('show');
+}
+function closeDetail(){ document.getElementById('detailModalOverlay').classList.remove('show'); }
+async function toggleStarDetail(){
+  await fetch(`${API}/api/notes/${currentDetailId}/star`, { method:'POST' });
+  openDetail(currentDetailId); loadNotesView();
+}
+async function deleteNoteDetail(){
+  if(!confirm('Delete this note?')) return;
+  await fetch(`${API}/api/notes/${currentDetailId}`, { method:'DELETE' });
+  closeDetail(); loadTags(); loadNotesView();
+}
+async function editNoteDetail(){
+  const res = await fetch(`${API}/api/notes/${currentDetailId}`);
+  const note = await res.json();
+  editingNoteId = note.id;
+  document.getElementById('noteModalTitle').innerText = 'Edit note';
+  document.getElementById('noteTitle').value = note.title;
+  document.getElementById('noteTags').value = note.tags.join(', ');
+  document.getElementById('noteText').value = note.text;
+  closeDetail();
+  document.getElementById('noteModalOverlay').classList.add('show');
+}
+
+// ---------- ANALYTICS ----------
+async function openAnalytics(){
+  const res = await fetch(`${API}/api/analytics`);
+  const d = await res.json();
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-box"><div class="num">${d.totalNotes}</div><div class="label">Total notes</div></div>
+    <div class="stat-box"><div class="num">${d.totalStarred}</div><div class="label">Starred</div></div>
+    <div class="stat-box"><div class="num">${d.totalSearches}</div><div class="label">Total searches</div></div>
+    <div class="stat-box"><div class="num">${d.weakTopics.length}</div><div class="label">Weak topics</div></div>
+  `;
+  const maxSearch = Math.max(...d.mostSearched.map(m=>m.searchCount), 1);
+  document.getElementById('weakList').innerHTML = d.weakTopics.length ? d.weakTopics.map(w=>`
+    <div class="bar-list-row"><div class="lbl">${escapeHtml(w.title)}</div><div class="bar-list-track"><div class="bar-list-fill" style="width:${(w.searchCount/maxSearch*100).toFixed(0)}%"></div></div><div>${w.searchCount}×</div></div>
+  `).join('') : `<p style="color:var(--muted-2); font-size:13px;">None yet — search a topic 3+ times and it'll show up here as a revision flag.</p>`;
+
+  const maxTag = Math.max(...Object.values(d.tagCounts), 1);
+  document.getElementById('tagList').innerHTML = Object.entries(d.tagCounts).map(([tag,count])=>`
+    <div class="bar-list-row"><div class="lbl">${escapeHtml(tag)}</div><div class="bar-list-track"><div class="bar-list-fill" style="width:${(count/maxTag*100).toFixed(0)}%"></div></div><div>${count}</div></div>
+  `).join('');
+
+  document.getElementById('analyticsModalOverlay').classList.add('show');
+}
+function closeAnalytics(){ document.getElementById('analyticsModalOverlay').classList.remove('show'); }
+
+// ---------- HISTORY ----------
+async function openHistory(){
+  const res = await fetch(`${API}/api/search-history`);
+  const d = await res.json();
+  document.getElementById('historyList').innerHTML = d.history.length ? d.history.map(h=>`
+    <div style="display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px solid var(--border); font-size:13.5px;">
+      <span style="cursor:pointer;" onclick="qInput.value='${h.query.replace(/'/g,"")}'; closeHistory(); runSearch();">${escapeHtml(h.query)}</span>
+      <span style="color:var(--muted-2); font-family:'JetBrains Mono',monospace; font-size:11.5px;">${h.resultCount} results · ${timeAgo(h.timestamp)}</span>
+    </div>`).join('') : `<p style="color:var(--muted-2); font-size:13px;">No searches yet.</p>`;
+  document.getElementById('historyModalOverlay').classList.add('show');
+}
+function closeHistory(){ document.getElementById('historyModalOverlay').classList.remove('show'); }
+
+// ---------- QUIZ ----------
+async function openQuiz(){ await nextQuiz(); document.getElementById('quizModalOverlay').classList.add('show'); }
+function closeQuiz(){ document.getElementById('quizModalOverlay').classList.remove('show'); }
+async function nextQuiz(){
+  document.getElementById('quizAnswer').classList.remove('show');
+  const res = await fetch(`${API}/api/quiz`);
+  const d = await res.json();
+  currentQuizId = d.id;
+  document.getElementById('quizTitle').innerText = d.title;
+  document.getElementById('quizTags').innerHTML = d.tags.map(t=>`<span class="mini-tag">${escapeHtml(t)}</span>`).join('');
+}
+async function revealQuiz(){
+  const res = await fetch(`${API}/api/notes/${currentQuizId}`);
+  const note = await res.json();
+  document.getElementById('quizAnswer').innerHTML = window.marked ? marked.parse(note.text) : escapeHtml(note.text);
+  document.getElementById('quizAnswer').classList.add('show');
+}
+
+// ---------- INIT ----------
+loadTags();
+loadNotesView();
+</script>
+
+</body>
+</html>
