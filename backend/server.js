@@ -12,13 +12,19 @@ app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(path.join(__dirname, "..", "public")));
 
+// ---------------- MULTI-USER SUPPORT ----------------
+app.use("/api", (req, res, next) => {
+  req.username = (req.header("x-username") || "guest").toLowerCase().trim().slice(0, 40) || "guest";
+  next();
+});
+
 const index = new SearchIndex();
 
-// ---------- In-memory state, backed by JSON files on disk ----------
-let notes = loadDocs(); // [{id, title, text, tags, starred, searchCount, createdAt, updatedAt}]
+let notes = loadDocs();
 if (!notes) {
   notes = sampleCorpus.map((d) => ({
     id: d.id,
+    owner: "demo",
     title: d.title,
     text: d.text,
     tags: ["demo"],
@@ -36,11 +42,15 @@ function loadHistory() {
   try { return JSON.parse(fs.readFileSync(HISTORY_FILE, "utf-8")); } catch { return []; }
 }
 function saveHistory(h) {
-  fs.writeFileSync(HISTORY_FILE, JSON.stringify(h.slice(-200), null, 2));
+  fs.writeFileSync(HISTORY_FILE, JSON.stringify(h.slice(-500), null, 2));
 }
 let searchHistory = loadHistory();
 
-const WEAK_TOPIC_THRESHOLD = 3; // searched this many times => flagged as "revise this"
+const WEAK_TOPIC_THRESHOLD = 3;
+
+function visibleTo(username) {
+  return notes.filter((n) => n.owner === username || n.owner === "demo");
+}
 
 function rebuildIndex() {
   index.buildFromDocuments(notes.map((n) => ({ id: n.id, url: `note-${n.id}`, title: n.title, text: n.text })));
@@ -49,21 +59,20 @@ rebuildIndex();
 
 function persist() { saveDocs(notes); }
 
-// ---------------- NOTES CRUD ----------------
-
 app.get("/api/notes", (req, res) => {
-  let out = notes;
+  let out = visibleTo(req.username);
   if (req.query.tag) out = out.filter((n) => n.tags.includes(req.query.tag));
   if (req.query.starred === "true") out = out.filter((n) => n.starred);
   out = out
     .slice()
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .map((n) => ({ ...n, wordCount: n.text.trim().split(/\s+/).length }));
-  res.json({ notes: out, allTags: [...new Set(notes.flatMap((n) => n.tags))] });
+  const allTags = [...new Set(visibleTo(req.username).flatMap((n) => n.tags))];
+  res.json({ notes: out, allTags });
 });
 
 app.get("/api/notes/:id", (req, res) => {
-  const note = notes.find((n) => n.id === Number(req.params.id));
+  const note = notes.find((n) => n.id === Number(req.params.id) && (n.owner === req.username || n.owner === "demo"));
   if (!note) return res.status(404).json({ error: "Not found" });
   res.json(note);
 });
@@ -73,6 +82,7 @@ app.post("/api/notes", (req, res) => {
   if (!title || !text) return res.status(400).json({ error: "title and text are required" });
   const note = {
     id: nextId++,
+    owner: req.username,
     title, text, tags,
     starred: false, searchCount: 0,
     createdAt: Date.now(), updatedAt: Date.now(),
@@ -83,8 +93,8 @@ app.post("/api/notes", (req, res) => {
 });
 
 app.put("/api/notes/:id", (req, res) => {
-  const note = notes.find((n) => n.id === Number(req.params.id));
-  if (!note) return res.status(404).json({ error: "Not found" });
+  const note = notes.find((n) => n.id === Number(req.params.id) && n.owner === req.username);
+  if (!note) return res.status(404).json({ error: "Not found or not yours to edit" });
   const { title, text, tags } = req.body;
   if (title !== undefined) note.title = title;
   if (text !== undefined) note.text = text;
@@ -95,15 +105,15 @@ app.put("/api/notes/:id", (req, res) => {
 });
 
 app.delete("/api/notes/:id", (req, res) => {
-  const idx = notes.findIndex((n) => n.id === Number(req.params.id));
-  if (idx === -1) return res.status(404).json({ error: "Not found" });
+  const idx = notes.findIndex((n) => n.id === Number(req.params.id) && n.owner === req.username);
+  if (idx === -1) return res.status(404).json({ error: "Not found or not yours to delete" });
   notes.splice(idx, 1);
   persist(); rebuildIndex();
   res.json({ ok: true });
 });
 
 app.post("/api/notes/:id/star", (req, res) => {
-  const note = notes.find((n) => n.id === Number(req.params.id));
+  const note = notes.find((n) => n.id === Number(req.params.id) && (n.owner === req.username || n.owner === "demo"));
   if (!note) return res.status(404).json({ error: "Not found" });
   note.starred = !note.starred;
   persist();
@@ -123,7 +133,7 @@ app.post("/api/notes/bulk", (req, res) => {
     if (/^tags:/i.test(lines[1] || "")) { tags = lines[1].replace(/^tags:/i, "").split(",").map((t) => t.trim()).filter(Boolean); bodyStart = 2; }
     const text = lines.slice(bodyStart).join("\n").trim();
     if (!text) continue;
-    const note = { id: nextId++, title, text, tags, starred: false, searchCount: 0, createdAt: Date.now(), updatedAt: Date.now() };
+    const note = { id: nextId++, owner: req.username, title, text, tags, starred: false, searchCount: 0, createdAt: Date.now(), updatedAt: Date.now() };
     notes.push(note);
     created.push(note);
   }
@@ -133,20 +143,24 @@ app.post("/api/notes/bulk", (req, res) => {
 
 app.get("/api/notes/:id/related", (req, res) => {
   const id = Number(req.params.id);
-  const related = index.relatedDocs(id, 4).map((r) => {
-    const n = notes.find((nn) => nn.id === r.docId);
-    return { id: r.docId, title: n?.title, similarity: r.similarity, tags: n?.tags };
-  });
+  const related = index.relatedDocs(id, 8)
+    .map((r) => {
+      const n = notes.find((nn) => nn.id === r.docId);
+      return n ? { id: r.docId, title: n.title, similarity: r.similarity, tags: n.tags, owner: n.owner } : null;
+    })
+    .filter((r) => r && (r.owner === req.username || r.owner === "demo"))
+    .slice(0, 4);
   res.json({ related });
 });
-
-// ---------------- SEARCH ----------------
 
 app.get("/api/search", (req, res) => {
   const q = (req.query.q || "").trim();
   if (!q) return res.json({ query: q, results: [] });
 
-  const results = index.search(q, 10);
+  const rawResults = index.search(q, 30);
+  const mine = visibleTo(req.username);
+  const mineIds = new Set(mine.map((n) => n.id));
+  const results = rawResults.filter((r) => mineIds.has(r.docId)).slice(0, 10);
 
   results.slice(0, 3).forEach((r) => {
     const note = notes.find((n) => n.id === r.docId);
@@ -154,7 +168,7 @@ app.get("/api/search", (req, res) => {
   });
   persist();
 
-  searchHistory.push({ query: q, timestamp: Date.now(), resultCount: results.length });
+  searchHistory.push({ username: req.username, query: q, timestamp: Date.now(), resultCount: results.length });
   saveHistory(searchHistory);
 
   const enriched = results.map((r) => {
@@ -162,7 +176,7 @@ app.get("/api/search", (req, res) => {
     return { ...r, tags: note?.tags || [], starred: note?.starred || false };
   });
 
-  res.json({ query: q, results: enriched, stats: index.stats() });
+  res.json({ query: q, results: enriched, stats: { totalDocs: mine.length, uniqueTerms: index.stats().uniqueTerms } });
 });
 
 app.get("/api/autocomplete", (req, res) => {
@@ -172,45 +186,42 @@ app.get("/api/autocomplete", (req, res) => {
 });
 
 app.get("/api/search-history", (req, res) => {
-  res.json({ history: searchHistory.slice(-20).reverse() });
+  const mine = searchHistory.filter((h) => h.username === req.username);
+  res.json({ history: mine.slice(-20).reverse() });
 });
 
-// ---------------- QUIZ MODE ----------------
-
 app.get("/api/quiz", (req, res) => {
-  if (notes.length === 0) return res.status(404).json({ error: "No notes yet" });
-  const note = notes[Math.floor(Math.random() * notes.length)];
+  const mine = visibleTo(req.username);
+  if (mine.length === 0) return res.status(404).json({ error: "No notes yet" });
+  const note = mine[Math.floor(Math.random() * mine.length)];
   res.json({ id: note.id, title: note.title, tags: note.tags });
 });
 
-// ---------------- ANALYTICS ----------------
-
 app.get("/api/analytics", (req, res) => {
+  const mine = visibleTo(req.username);
   const tagCounts = {};
-  notes.forEach((n) => n.tags.forEach((t) => { tagCounts[t] = (tagCounts[t] || 0) + 1; }));
+  mine.forEach((n) => n.tags.forEach((t) => { tagCounts[t] = (tagCounts[t] || 0) + 1; }));
 
-  const weakTopics = notes
+  const weakTopics = mine
     .filter((n) => n.searchCount >= WEAK_TOPIC_THRESHOLD)
     .sort((a, b) => b.searchCount - a.searchCount)
     .map((n) => ({ id: n.id, title: n.title, searchCount: n.searchCount }));
 
-  const mostSearched = notes
+  const mostSearched = mine
     .slice()
     .sort((a, b) => b.searchCount - a.searchCount)
     .slice(0, 5)
     .map((n) => ({ id: n.id, title: n.title, searchCount: n.searchCount }));
 
   res.json({
-    totalNotes: notes.length,
-    totalStarred: notes.filter((n) => n.starred).length,
+    totalNotes: mine.length,
+    totalStarred: mine.filter((n) => n.starred).length,
     tagCounts,
     weakTopics,
     mostSearched,
-    totalSearches: searchHistory.length,
+    totalSearches: searchHistory.filter((h) => h.username === req.username).length,
   });
 });
-
-// ---------------- LIVE CRAWL (bonus, kept from v1) ----------------
 
 app.post("/api/crawl", async (req, res) => {
   const { seedUrl, maxPages = 15 } = req.body;
@@ -219,7 +230,7 @@ app.post("/api/crawl", async (req, res) => {
     const docs = await crawl([seedUrl], Math.min(maxPages, 30), true);
     if (docs.length === 0) return res.status(422).json({ error: "Crawl returned 0 pages (site may block bots)." });
     const created = docs.map((d) => ({
-      id: nextId++, title: d.title, text: d.text, tags: ["crawled"],
+      id: nextId++, owner: req.username, title: d.title, text: d.text, tags: ["crawled"],
       starred: false, searchCount: 0, createdAt: Date.now(), updatedAt: Date.now(),
     }));
     notes.push(...created);
@@ -231,4 +242,4 @@ app.post("/api/crawl", async (req, res) => {
 });
 
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => console.log(`Notes search engine running on http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`Multi-user notes search engine running on http://localhost:${PORT}`));

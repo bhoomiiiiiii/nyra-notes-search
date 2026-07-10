@@ -298,6 +298,8 @@ Tags: dbms
 <script>
 // Auto-detects environment: talks to localhost:4000 when run locally,
 // or to whatever host is serving this page when deployed (Render, etc).
+// Auto-detects environment: talks to localhost:4000 when run locally,
+// or to the deployed Render backend when accessed live.
 const API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
   ? 'http://localhost:4000'
   : 'https://nyra-notes-search.onrender.com';
@@ -307,6 +309,51 @@ let debounceTimer;
 let editingNoteId = null;
 let currentDetailId = null;
 let currentQuizId = null;
+
+// ---------- MULTI-USER: each name gets a private space ----------
+// Every request automatically carries your saved username. Two people
+// visiting this same site with different names never see each other's notes.
+const USER_KEY = 'nyra-username';
+const _originalFetch = window.fetch;
+window.fetch = function(url, options = {}) {
+  if (typeof url === 'string' && url.startsWith(API) && url.includes('/api/')) {
+    options.headers = { ...(options.headers || {}), 'x-username': localStorage.getItem(USER_KEY) || 'guest' };
+  }
+  return _originalFetch(url, options);
+};
+
+async function ensureUsername(){
+  const existing = localStorage.getItem(USER_KEY);
+  if(existing){ return true; }
+  showNameGate();
+  return false;
+}
+
+function showNameGate(){
+  document.body.innerHTML = `
+    <div style="min-height:100vh; display:flex; align-items:center; justify-content:center; font-family:'Inter',sans-serif;">
+      <div style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); border-radius:18px; padding:36px 34px; max-width:360px; width:90%; text-align:center; backdrop-filter:blur(16px);">
+        <div style="width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg,#8B7CFF,#FF6FA5); margin:0 auto 18px; display:flex; align-items:center; justify-content:center;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#08080D" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </div>
+        <h2 style="color:#F5F4FA; font-family:'Space Grotesk',sans-serif; margin:0 0 8px;">Welcome to Nyra</h2>
+        <p style="color:#9C9AB0; font-size:13.5px; margin:0 0 20px; line-height:1.5;">Pick a name. Your notes stay private to you — no one else using this link will see them.</p>
+        <input id="nameInput" type="text" placeholder="e.g. bhoomi" style="width:100%; background:#08080D; border:1.5px solid rgba(255,255,255,0.16); color:#F5F4FA; padding:11px 14px; border-radius:10px; font-size:14px; outline:none; box-sizing:border-box; margin-bottom:12px;" />
+        <button id="nameBtn" style="width:100%; background:linear-gradient(135deg,#8B7CFF,#6E5CFF); color:#08080D; border:none; padding:11px; border-radius:10px; font-weight:700; cursor:pointer;">Continue</button>
+        <p style="color:#6C6A80; font-size:11.5px; margin-top:14px;">You'll see a shared "demo" folder plus everything you add yourself.</p>
+      </div>
+    </div>
+  `;
+  const submit = () => {
+    const val = document.getElementById('nameInput').value.trim();
+    if(!val) return;
+    localStorage.setItem(USER_KEY, val);
+    location.reload();
+  };
+  document.getElementById('nameBtn').addEventListener('click', submit);
+  document.getElementById('nameInput').addEventListener('keydown', (e) => { if(e.key==='Enter') submit(); });
+  document.getElementById('nameInput').focus();
+}
 
 // ---------- THEME ----------
 function toggleTheme(){
@@ -606,8 +653,12 @@ async function revealQuiz(){
 }
 
 // ---------- INIT ----------
-loadTags();
-loadNotesView();
+(async function init(){
+  const ok = await ensureUsername();
+  if(!ok) return; // showNameGate() already replaced the page
+  loadTags();
+  loadNotesView();
+})();
 </script>
 
 </body>
