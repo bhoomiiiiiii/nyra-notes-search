@@ -19,18 +19,6 @@ TF-IDF ranking you can inspect per result.
 
 ---
 
-## 📸 Screenshots
-
-| Home — search your own notes | Bulk import |
-|---|---|
-| ![Homepage](screenshots/homepage.png) | ![Bulk import](screenshots/bulk-import.png) |
-
-| Analytics dashboard |
-|---|
-| ![Analytics](screenshots/analytics.png) |
-
----
-
 ## 🧠 What this actually is
 
 A **personal knowledge search engine** — you feed it your own DSA, OS,
