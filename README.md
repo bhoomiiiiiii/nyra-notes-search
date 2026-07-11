@@ -12,7 +12,8 @@ TF-IDF ranking you can inspect per result.
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Status](https://img.shields.io/badge/status-active-success)
 
-**[Live Demo →](#)** &nbsp;·&nbsp; **[Report Bug](../../issues)** &nbsp;·&nbsp; **[Request Feature](../../issues)**
+<!-- 🔗 Live demo -->
+**[Live Demo →](https://nyra-notes-search.netlify.app/)** &nbsp;·&nbsp; **[Report Bug](../../issues)** &nbsp;·&nbsp; **[Request Feature](../../issues)**
 
 </div>
 
